@@ -1,0 +1,17 @@
+{
+  "name": "日和手帳記帳本",
+  "short_name": "日和記帳",
+  "description": "溫馨柔和手帳風個人記帳工具，明細同步至 Google 試算表",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FBF7F0",
+  "theme_color": "#FBF7F0",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

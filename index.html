@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FBF7F0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>日和手帳 · 個人記帳本</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部手帳頁首 -->
+    <header class="top-header">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">📒</div>
+        <div>
+          <h1 class="brand-title">日和手帳</h1>
+          <p class="brand-subtitle">把每天的小收支溫柔記下來</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="connectionBadge" class="status-pill status-demo" title="點擊前往連線設定">
+          <span class="status-dot"></span>
+          <span id="connectionLabel">試玩模式</span>
+        </button>
+        <button type="button" id="refreshBtn" class="icon-btn" title="重新同步試算表" aria-label="重新同步試算表">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 桌機版分頁導覽 + 月份切換列 -->
+    <div class="toolbar-row">
+      <nav class="desktop-nav" aria-label="主要導覽">
+        <button type="button" class="nav-tab active" data-tab="entry">✏️ 記一筆</button>
+        <button type="button" class="nav-tab" data-tab="overview">📊 月度總覽</button>
+        <button type="button" class="nav-tab" data-tab="ledger">📖 收支明細</button>
+        <button type="button" class="nav-tab" data-tab="settings">⚙️ 設定分類</button>
+      </nav>
+
+      <div class="month-switcher" id="monthSwitcher">
+        <button type="button" id="prevMonthBtn" class="month-btn" aria-label="上一個月">‹</button>
+        <span id="currentMonthLabel" class="month-label">2026 年 12 月</span>
+        <button type="button" id="nextMonthBtn" class="month-btn" aria-label="下一個月">›</button>
+        <button type="button" id="todayMonthBtn" class="today-pill hidden">本月</button>
+      </div>
+    </div>
+
+    <!-- 試玩模式提醒條 -->
+    <div id="demoBanner" class="demo-banner">
+      <div class="demo-banner-text">
+        <span>✨ 目前為 <strong>本機試玩模式</strong>（資料僅暫存於瀏覽器），連結 Google 試算表後即可雲端同步！</span>
+      </div>
+      <button type="button" id="goConnectBtn" class="btn-link">立即連結試算表 →</button>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="main-content">
+      <!-- ================= 分頁 1：快速記帳 ================= -->
+      <section id="tab-entry" class="tab-panel active">
+        <!-- 本月即時小結條 -->
+        <div class="mini-summary-grid">
+          <div class="mini-card mini-expense">
+            <span class="mini-label">本月支出</span>
+            <strong id="miniExpense" class="mini-value">NT$ 0</strong>
+          </div>
+          <div class="mini-card mini-income">
+            <span class="mini-label">本月收入</span>
+            <strong id="miniIncome" class="mini-value">NT$ 0</strong>
+          </div>
+          <div class="mini-card mini-balance">
+            <span class="mini-label">本月結餘</span>
+            <strong id="miniBalance" class="mini-value">NT$ 0</strong>
+          </div>
+        </div>
+
+        <div class="entry-layout">
+          <!-- 左側：記帳表單卡 -->
+          <div class="journal-card entry-card">
+            <div class="washi-tape" aria-hidden="true"></div>
+            <div class="card-header">
+              <h2 class="card-title">寫下一筆紀錄</h2>
+              <div class="type-toggle" role="tablist" aria-label="收支類型">
+                <button type="button" class="type-btn active expense" data-type="expense">支出</button>
+                <button type="button" class="type-btn income" data-type="income">收入</button>
+              </div>
+            </div>
+
+            <form id="entryForm" class="entry-form" autocomplete="off">
+              <!-- 金額輸入區 -->
+              <div class="amount-box">
+                <label for="entryAmount" class="amount-currency">NT$</label>
+                <input
+                  type="number"
+                  id="entryAmount"
+                  class="amount-input"
+                  placeholder="0"
+                  inputmode="decimal"
+                  step="any"
+                  min="0.01"
+                  required
+                />
+                <button type="button" id="clearAmountBtn" class="amount-clear" title="清除金額" aria-label="清除金額">×</button>
+              </div>
+
+              <div class="quick-amounts" aria-label="快速累加金額">
+                <button type="button" class="chip-btn" data-add="50">+50</button>
+                <button type="button" class="chip-btn" data-add="100">+100</button>
+                <button type="button" class="chip-btn" data-add="500">+500</button>
+                <button type="button" class="chip-btn" data-add="1000">+1,000</button>
+              </div>
+
+              <!-- 日期選擇 -->
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label for="entryDate" class="field-label">📅 日期</label>
+                  <div class="date-quick-btns">
+                    <button type="button" class="mini-pill" id="dateTodayBtn">今天</button>
+                    <button type="button" class="mini-pill" id="dateYesterdayBtn">昨天</button>
+                  </div>
+                </div>
+                <input type="date" id="entryDate" class="text-input" required />
+              </div>
+
+              <!-- 分類選擇 -->
+              <div class="field-group">
+                <div class="field-label-row">
+                  <span class="field-label">🏷️ 選擇分類</span>
+                  <button type="button" class="text-action-btn" id="manageCatShortcut">管理分類</button>
+                </div>
+                <div id="entryCategoryGrid" class="pill-grid"></div>
+              </div>
+
+              <!-- 支付方式選擇 -->
+              <div class="field-group">
+                <span class="field-label">💳 支付方式</span>
+                <div id="entryPaymentGrid" class="pill-grid payment-grid"></div>
+              </div>
+
+              <!-- 備註 -->
+              <div class="field-group">
+                <label for="entryNote" class="field-label">📝 備註（選填）</label>
+                <input
+                  type="text"
+                  id="entryNote"
+                  class="text-input"
+                  placeholder="例如：午餐牛肉麵、超市採買、搭捷運..."
+                  maxlength="120"
+                />
+              </div>
+
+              <button type="submit" id="entrySubmitBtn" class="btn-primary btn-full">
+                <span>記下一筆</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- 右側：最近紀錄卡 -->
+          <div class="journal-card recent-card">
+            <div class="card-header">
+              <h2 class="card-title">最近紀錄</h2>
+              <button type="button" class="text-action-btn" id="viewAllLedgerBtn">查看全部 →</button>
+            </div>
+            <div id="recentList" class="recent-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁 2：月度總覽與圖表 ================= -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="kpi-grid">
+          <div class="journal-card kpi-card kpi-expense">
+            <div class="kpi-icon">🧾</div>
+            <div class="kpi-body">
+              <span class="kpi-label">本月總支出</span>
+              <strong id="kpiExpense" class="kpi-amount">NT$ 0</strong>
+              <span id="kpiDailyAvg" class="kpi-sub">日均支出 NT$ 0</span>
+            </div>
+          </div>
+
+          <div class="journal-card kpi-card kpi-income">
+            <div class="kpi-icon">🌱</div>
+            <div class="kpi-body">
+              <span class="kpi-label">本月總收入</span>
+              <strong id="kpiIncome" class="kpi-amount">NT$ 0</strong>
+              <span id="kpiIncomeCount" class="kpi-sub">共 0 筆收入</span>
+            </div>
+          </div>
+
+          <div class="journal-card kpi-card kpi-balance">
+            <div class="kpi-icon">🍯</div>
+            <div class="kpi-body">
+              <span class="kpi-label">本月收支結餘</span>
+              <strong id="kpiBalance" class="kpi-amount">NT$ 0</strong>
+              <span id="kpiSavingsRate" class="kpi-sub">儲蓄率 --</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <!-- 分類佔比圓餅圖 -->
+          <div class="journal-card chart-card">
+            <div class="card-header">
+              <h2 class="card-title">分類佔比分析</h2>
+              <div class="mini-segment" role="tablist">
+                <button type="button" class="seg-btn active" data-pie-type="expense">支出</button>
+                <button type="button" class="seg-btn" data-pie-type="income">收入</button>
+              </div>
+            </div>
+
+            <div class="donut-layout">
+              <div class="chart-canvas-wrap donut-wrap">
+                <canvas id="categoryPieChart"></canvas>
+                <div class="donut-center">
+                  <span id="donutCenterLabel" class="donut-center-label">總支出</span>
+                  <strong id="donutCenterValue" class="donut-center-value">NT$ 0</strong>
+                </div>
+              </div>
+              <div id="categoryBreakdownList" class="breakdown-list"></div>
+            </div>
+          </div>
+
+          <!-- 支付方式分佈 -->
+          <div class="journal-card chart-card">
+            <div class="card-header">
+              <h2 class="card-title">支付方式支出分佈</h2>
+              <span class="card-hint">本月支出</span>
+            </div>
+            <div id="paymentBreakdownList" class="payment-breakdown-list"></div>
+          </div>
+        </div>
+
+        <!-- 近 6 個月收支趨勢圖 -->
+        <div class="journal-card trend-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">近 6 個月收支趨勢</h2>
+              <p class="card-desc">一目了然掌握每月支出、收入與結餘變化</p>
+            </div>
+            <div class="trend-legend">
+              <span class="legend-item"><i class="dot expense"></i>支出</span>
+              <span class="legend-item"><i class="dot income"></i>收入</span>
+              <span class="legend-item"><i class="dot balance"></i>結餘</span>
+            </div>
+          </div>
+          <div class="chart-canvas-wrap trend-wrap">
+            <canvas id="monthlyTrendChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁 3：收支明細 ================= -->
+      <section id="tab-ledger" class="tab-panel">
+        <div class="journal-card filter-card">
+          <div class="filter-row">
+            <div class="search-box">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input type="search" id="ledgerSearch" class="text-input search-input" placeholder="搜尋備註、分類或支付方式..." />
+            </div>
+
+            <select id="filterType" class="select-input" aria-label="篩選收支類型">
+              <option value="all">全部類型</option>
+              <option value="expense">只看支出</option>
+              <option value="income">只看收入</option>
+            </select>
+
+            <select id="filterCategory" class="select-input" aria-label="篩選分類">
+              <option value="all">全部分類</option>
+            </select>
+
+            <select id="filterPayment" class="select-input" aria-label="篩選支付方式">
+              <option value="all">全部支付</option>
+            </select>
+
+            <button type="button" id="exportCsvBtn" class="btn-secondary" title="匯出目前篩選明細為 CSV">
+              📥 匯出 CSV
+            </button>
+          </div>
+
+          <div id="ledgerSummaryStrip" class="ledger-summary-strip"></div>
+        </div>
+
+        <div id="ledgerGroups" class="ledger-groups"></div>
+      </section>
+
+      <!-- ================= 分頁 4：設定與分類管理 ================= -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="settings-grid">
+          <!-- Google 試算表連線設定 -->
+          <div class="journal-card settings-card settings-full">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">☁️ Google 試算表連線設定</h2>
+                <p class="card-desc">網址僅儲存於本機瀏覽器，不會上傳至公開程式碼，安全不外洩。</p>
+              </div>
+              <span id="settingsStatusText" class="badge-pill">尚未連線</span>
+            </div>
+
+            <div class="field-group">
+              <label for="gasUrlInput" class="field-label">Google Apps Script 網頁應用程式網址（結尾為 /exec）</label>
+              <div class="url-input-row">
+                <input
+                  type="url"
+                  id="gasUrlInput"
+                  class="text-input"
+                  placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+                />
+                <button type="button" id="saveGasUrlBtn" class="btn-primary">測試並儲存</button>
+              </div>
+            </div>
+
+            <div class="settings-actions">
+              <button type="button" id="syncNowBtn" class="btn-secondary">↻ 立即從試算表重新同步</button>
+              <button type="button" id="copyMagicLinkBtn" class="btn-secondary">📱 複製手機快速同步連結</button>
+              <button type="button" id="disconnectGasBtn" class="btn-ghost danger-text">切換回試玩模式</button>
+              <button type="button" id="resetDemoBtn" class="btn-ghost">重置試玩範例資料</button>
+            </div>
+
+            <details class="setup-guide">
+              <summary>📖 第一次使用？點這裡看 3 步驟快速串接教學</summary>
+              <ol class="guide-steps">
+                <li>建立一份新的 <strong>Google 試算表</strong>，點上方選單「<strong>擴充功能 → Apps Script</strong>」。</li>
+                <li>將專案中 <code>gas/Code.gs</code> 的全部程式碼貼入編輯器並儲存。</li>
+                <li>點右上角「<strong>部署 → 新增部署作業</strong>」，類型選「<strong>網頁應用程式</strong>」、執行身分選「<strong>我</strong>」、誰可以存取選「<strong>所有人</strong>」，完成授權後把產生的 <code>/exec</code> 網址貼回上方即可！</li>
+              </ol>
+            </details>
+          </div>
+
+          <!-- 分類管理 -->
+          <div class="journal-card settings-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">🏷️ 自訂分類管理</h2>
+                <p class="card-desc">修改會自動同步到 Google 試算表的「分類」工作表</p>
+              </div>
+              <div class="mini-segment">
+                <button type="button" class="seg-btn active" data-manage-cat="expense">支出</button>
+                <button type="button" class="seg-btn" data-manage-cat="income">收入</button>
+              </div>
+            </div>
+
+            <div id="manageCategoryList" class="manage-list"></div>
+
+            <form id="addCategoryForm" class="inline-add-form">
+              <div class="inline-form-row">
+                <input type="text" id="newCatIcon" class="text-input icon-field" value="🍰" maxlength="4" aria-label="分類圖示" title="輸入 Emoji 圖示" />
+                <input type="text" id="newCatName" class="text-input" placeholder="新增分類名稱（如：寵物、咖啡）" maxlength="16" required />
+                <input type="color" id="newCatColor" class="color-picker" value="#E07A5F" aria-label="分類顏色" title="選擇代表色" />
+              </div>
+              <div class="emoji-suggestions" id="catEmojiSuggestions"></div>
+              <button type="submit" class="btn-secondary btn-full">＋ 新增分類並同步</button>
+            </form>
+          </div>
+
+          <!-- 支付方式管理 -->
+          <div class="journal-card settings-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">💳 支付方式管理</h2>
+                <p class="card-desc">同步至試算表的「支付方式」工作表</p>
+              </div>
+            </div>
+
+            <div id="managePaymentList" class="manage-list"></div>
+
+            <form id="addPaymentForm" class="inline-add-form">
+              <div class="inline-form-row">
+                <input type="text" id="newPayIcon" class="text-input icon-field" value="💳" maxlength="4" aria-label="支付圖示" />
+                <input type="text" id="newPayName" class="text-input" placeholder="新增支付方式（如：Apple Pay、台新卡）" maxlength="18" required />
+              </div>
+              <button type="submit" class="btn-secondary btn-full">＋ 新增支付方式並同步</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 手機版底部導覽列 -->
+  <nav class="mobile-nav" aria-label="手機導覽">
+    <button type="button" class="mobile-nav-btn active" data-tab="entry">
+      <span class="mobile-nav-icon">✏️</span>
+      <span>記一筆</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="overview">
+      <span class="mobile-nav-icon">📊</span>
+      <span>總覽</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="ledger">
+      <span class="mobile-nav-icon">📖</span>
+      <span>明細</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="settings">
+      <span class="mobile-nav-icon">⚙️</span>
+      <span>設定</span>
+    </button>
+  </nav>
+
+  <!-- 編輯 / 刪除明細彈窗 -->
+  <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="editModalTitle" class="card-title">編輯這筆紀錄</h3>
+        <button type="button" id="closeModalBtn" class="icon-btn" aria-label="關閉視窗">✕</button>
+      </div>
+
+      <form id="editForm" class="entry-form" autocomplete="off">
+        <input type="hidden" id="editId" />
+
+        <div class="type-toggle full-width" role="tablist">
+          <button type="button" class="type-btn expense" data-edit-type="expense">支出</button>
+          <button type="button" class="type-btn income" data-edit-type="income">收入</button>
+        </div>
+
+        <div class="amount-box compact">
+          <label for="editAmount" class="amount-currency">NT$</label>
+          <input type="number" id="editAmount" class="amount-input" inputmode="decimal" step="any" min="0.01" required />
+        </div>
+
+        <div class="field-group">
+          <label for="editDate" class="field-label">📅 日期</label>
+          <input type="date" id="editDate" class="text-input" required />
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">🏷️ 分類</span>
+          <div id="editCategoryGrid" class="pill-grid compact-grid"></div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">💳 支付方式</span>
+          <div id="editPaymentGrid" class="pill-grid payment-grid compact-grid"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="editNote" class="field-label">📝 備註</label>
+          <input type="text" id="editNote" class="text-input" maxlength="120" placeholder="輸入備註..." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="deleteTxBtn" class="btn-danger-outline">🗑️ 刪除這筆</button>
+          <button type="submit" id="saveEditBtn" class="btn-primary">儲存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 載入中遮罩 -->
+  <div id="loadingOverlay" class="loading-overlay hidden" aria-live="polite">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <span id="loadingText">正在同步試算表...</span>
+    </div>
+  </div>
+
+  <!-- 輕提示 Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
